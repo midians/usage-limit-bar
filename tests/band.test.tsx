@@ -43,6 +43,41 @@ test('a remembered window that has reset shows 0%', async ($, on) => {
   await ui.unmount()
 })
 
+// An engine that draws the mode labels the way the footer does.
+function modesEngine(on: Parameters<Parameters<typeof test>[1]>[1]) {
+  on('ui.render', ($, e) => {
+    const { Text } = $.ui.resolve(e)
+    const modes = (e.props as { modes?: readonly string[] }).modes ?? []
+    return modes.length ? <Text dimColor>{modes.join(' & ')}</Text> : null
+  })
+}
+
+test('a footer mod after this one keeps its label next to the bar', async ($, on) => {
+  mock.store(on)
+  on('session.usage', usage([{ kind: 'five_hour', percentUsed: 40 }]))
+  // Beneath the bar: another mod (Model Selector) adds its label, then the engine draws the modes.
+  // A test registers ui.render once, so the two are one hook here.
+  on('ui.render', ($, e) => {
+    const { Text } = $.ui.resolve(e)
+    const modes = [...((e.props as { modes?: readonly string[] }).modes ?? []), 'Haiku Low']
+    return <Text dimColor>{modes.join(' & ')}</Text>
+  })
+  const ui = await $.ui.mount({ ...SLOT, surface: 'desktop' })
+  expect((await ui.find({ type: 'Text', text: /Haiku Low/ }))?.text).toContain('Haiku Low')
+  expect((await ui.find({ type: 'Text', text: /40%/ }))?.text).toContain('5h 40%')
+  await ui.unmount()
+})
+
+test('a label a mod before this one added still shows', async ($, on) => {
+  mock.store(on)
+  on('session.usage', usage([{ kind: 'five_hour', percentUsed: 40 }]))
+  modesEngine(on)
+  const ui = await $.ui.mount({ ...SLOT, props: { modes: ['Haiku Low'] }, surface: 'desktop' })
+  expect((await ui.find({ type: 'Text', text: /Haiku Low/ }))?.text).toContain('Haiku Low')
+  expect((await ui.find({ type: 'Text', text: /40%/ }))?.text).toContain('5h 40%')
+  await ui.unmount()
+})
+
 test('with nothing remembered the bar still shows, empty', async ($, on) => {
   mock.store(on)
   on('session.usage', usage([]))

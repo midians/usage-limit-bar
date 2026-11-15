@@ -68,11 +68,15 @@ export const register: Register = on => {
       }
     }
 
+    // The footer as the mods after this one and the engine draw it: the mode labels, with any a
+    // later mod added (Model Selector's "Haiku Low"). Mods before this one add theirs to e.props.modes,
+    // which the engine draws here too, so the bar never hides another footer mod, whatever the order.
+    const rest = await next(e)
+
     const { Box, Text } = $.ui.resolve(e)
     const pct = win ? Math.max(0, Math.min(100, win.percentUsed)) : 0
     const shown = win ? `${Math.round(win.percentUsed)}%` : '–%'
     const reset = resetLabel(win?.resetsAt)
-    const modes = e.props.modes.join(' & ')
     // Short enough for the footer's room (about 22 characters before it cuts):
     // the bar and percent always show; the reset time rides at the end, where
     // the footer's hover tooltip shows it whole.
@@ -81,11 +85,12 @@ export const register: Register = on => {
     const cells = 6
     const filled = pct > 0 ? Math.max(1, Math.round((pct / 100) * cells)) : 0
 
-    // One Text with inline spans: separate Texts get spaces and wraps between them.
+    // The bar is one Text with inline spans: separate Texts get spaces and wraps between them.
+    // The mode labels (rest) come first, as before.
     return (
-      <Box flexDirection="row">
+      <Box flexDirection="row" gap={1}>
+        {rest}
         <Text>
-          {modes ? <Text dimColor>{modes} · </Text> : null}
           {`5h ${shown} `}
           <Text color={FILL}>{'━'.repeat(filled)}</Text>
           <Text color={TRACK_TEXT}>{'━'.repeat(cells - filled)}</Text>
