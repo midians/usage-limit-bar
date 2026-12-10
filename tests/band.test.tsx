@@ -1,3 +1,4 @@
+import type { On } from 'claude-code'
 import { expect, mock, test } from 'claude-code/testing'
 
 const SLOT = { plugin: 'usage-limit-bar', component: 'SessionMode', props: { modes: [] } } as const
@@ -6,7 +7,7 @@ function usage(rateLimits: { kind: string; percentUsed: number; resetsAt?: strin
   return () => ({ value: { startedAt: 0, context: {} as never, rateLimits } })
 }
 
-function engine(on: Parameters<Parameters<typeof test>[1]>[1]) {
+function engine(on: On) {
   on('ui.render', ($, e) => {
     const { Text } = $.ui.resolve(e)
     return <Text>engine</Text>
@@ -44,11 +45,11 @@ test('a remembered window that has reset shows 0%', async ($, on) => {
 })
 
 // An engine that draws the mode labels the way the footer does.
-function modesEngine(on: Parameters<Parameters<typeof test>[1]>[1]) {
+function modesEngine(on: On) {
   on('ui.render', ($, e) => {
     const { Text } = $.ui.resolve(e)
     const modes = (e.props as { modes?: readonly string[] }).modes ?? []
-    return modes.length ? <Text dimColor>{modes.join(' & ')}</Text> : null
+    return <Text dimColor>{modes.join(' & ')}</Text>
   })
 }
 
