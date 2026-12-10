@@ -6,16 +6,18 @@ const OLD_PANE = 'usage-limit'
 const FILL = '#3b82f6' // the Usage panel's blue
 const TRACK_TEXT = '#71717a' // the Usage panel's gray track, bright enough to see on the dark footer
 
-function resetLabel(resetsAt: string | undefined): string {
+function resetLabel(resetsAt: string | undefined, h24: boolean): string {
   if (!resetsAt) return ''
   const d = new Date(resetsAt)
   if (Number.isNaN(d.getTime())) return ''
-  let h = d.getHours()
-  const m = d.getMinutes()
-  const ampm = h >= 12 ? 'PM' : 'AM'
-  h = h % 12 || 12
-  return `↻${h}:${String(m).padStart(2, '0')}${ampm}`
+  const h = d.getHours()
+  const mm = String(d.getMinutes()).padStart(2, '0')
+  if (h24) return `↻${String(h).padStart(2, '0')}:${mm}`
+  return `↻${h % 12 || 12}:${mm}${h >= 12 ? 'PM' : 'AM'}`
 }
+
+// The 12h/24h choice, set with /usage-clock and kept for every session.
+const CLOCK_KEY = 'clock24'
 
 // Where the last 5-hour figure is kept, shared by every session.
 const STORE_KEY = 'lastFiveHour'
@@ -36,7 +38,21 @@ export const register: Register = on => {
     // Re-read once a minute so a reset shows without waiting for a reply.
     tick?.cancel()
     tick = $.clock.every(60_000, () => $.ui.invalidate('ui.render'))
+    await $.command.register({ name: 'usage-clock', description: 'Show the usage bar reset time in 12h or 24h format (/usage-clock 12, /usage-clock 24, or no argument to switch)' })
     return next(e)
+  })
+
+  // /usage-clock 12 | 24, or no argument to switch between them.
+  on('command.run', { command: 'usage-clock' }, async ($, e) => {
+    const arg = (e.args ?? '').trim().toLowerCase().replace(/h(ours?|r)?$/, '')
+    let h24: boolean
+    if (arg === '24') h24 = true
+    else if (arg === '12') h24 = false
+    else if (arg === '') h24 = (await $.store.get(CLOCK_KEY)) !== true
+    else return { text: 'Usage bar: type /usage-clock 12 or /usage-clock 24 (or just /usage-clock to switch).' }
+    await $.store.set(CLOCK_KEY, h24)
+    $.ui.invalidate('ui.render')
+    return { text: `Usage bar reset time now shows in ${h24 ? '24-hour' : '12-hour'} format. Other open sessions switch within a minute.` }
   })
 
   // The engine pushes this when a rate-limit window moves a point.
@@ -76,7 +92,8 @@ export const register: Register = on => {
     const { Box, Text } = $.ui.resolve(e)
     const pct = win ? Math.max(0, Math.min(100, win.percentUsed)) : 0
     const shown = win ? `${Math.round(win.percentUsed)}%` : '–%'
-    const reset = resetLabel(win?.resetsAt)
+    const h24 = (await $.store.get(CLOCK_KEY)) === true
+    const reset = resetLabel(win?.resetsAt, h24)
     // Short enough for the footer's room (about 22 characters before it cuts):
     // the bar and percent always show; the reset time rides at the end, where
     // the footer's hover tooltip shows it whole.

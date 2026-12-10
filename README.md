@@ -10,6 +10,16 @@ The used part is blue and the rest is gray. It updates whenever your usage moves
 
 The figure comes from the rate-limit info sent back with each Claude reply. A session that has not had a reply yet shows the last figure any session saw (0% once that window has reset), so the bar is there from the start. It needs a subscription plan (not an API key).
 
+## 12-hour or 24-hour reset time
+
+The reset time shows in 12-hour format (`↻4:40PM`) unless you choose 24-hour (`↻16:40`). Type at the prompt:
+
+```
+/usage-clock 24
+```
+
+`/usage-clock 12` goes back, and `/usage-clock` on its own switches between the two. The choice is kept for every session; other open sessions switch within a minute.
+
 ## Install
 
 At the prompt of a terminal session:

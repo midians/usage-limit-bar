@@ -86,3 +86,34 @@ test('with nothing remembered the bar still shows, empty', async ($, on) => {
   expect((await ui.find({ type: 'Text', text: /5h –%/ }))?.text).toMatch(/━/)
   await ui.unmount()
 })
+
+test('the reset time shows in 12-hour format by default', async ($, on) => {
+  mock.store(on)
+  on('session.usage', usage([{ kind: 'five_hour', percentUsed: 40, resetsAt: '2099-11-06T21:40:00Z' }]))
+  engine(on)
+  const ui = await $.ui.mount({ ...SLOT, surface: 'desktop' })
+  expect((await ui.find({ type: 'Text', text: /↻/ }))?.text).toMatch(/↻\d{1,2}:40(AM|PM)/)
+  await ui.unmount()
+})
+
+test('/usage-clock 24 switches the reset time to 24-hour format, and 12 back', async ($, on) => {
+  mock.store(on)
+  on('session.usage', usage([{ kind: 'five_hour', percentUsed: 40, resetsAt: '2099-11-06T21:40:00Z' }]))
+  engine(on)
+  expect((await $.command.run({ command: 'usage-clock', args: '24' })).text).toContain('24-hour')
+  let ui = await $.ui.mount({ ...SLOT, surface: 'desktop' })
+  const t = (await ui.find({ type: 'Text', text: /↻/ }))?.text ?? ''
+  expect(t).toMatch(/↻\d{2}:40/)
+  expect(t).not.toMatch(/AM|PM/)
+  await ui.unmount()
+  expect((await $.command.run({ command: 'usage-clock', args: '12' })).text).toContain('12-hour')
+  ui = await $.ui.mount({ ...SLOT, surface: 'desktop' })
+  expect((await ui.find({ type: 'Text', text: /↻/ }))?.text).toMatch(/AM|PM/)
+  await ui.unmount()
+})
+
+test('/usage-clock with no argument switches between the two', async ($, on) => {
+  mock.store(on)
+  expect((await $.command.run({ command: 'usage-clock' })).text).toContain('24-hour')
+  expect((await $.command.run({ command: 'usage-clock' })).text).toContain('12-hour')
+})
